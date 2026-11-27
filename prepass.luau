@@ -349,7 +349,7 @@ return function(Options, PrepassOptions)
         return
     end
 
-    local RepoURL = "https://raw.githubusercontent.com/wilsonliu2/saving/main/"
+    local RepoURL = "https://github.com/wilsonliu2/saving/raw/refs/heads/main/"
     local ScriptName = "saveinstance"
     local smartsaveinstance = loadstring(game:HttpGet(RepoURL .. ScriptName .. ".luau", true), ScriptName)()
 

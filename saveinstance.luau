@@ -3009,7 +3009,7 @@ local GLOBAL_ENV = getgenv and getgenv() or _G or shared
 	Saves instances with specified options. Example:
 	```lua
 	local Params = {
-		RepoURL = "https://raw.githubusercontent.com/wilsonliu2/saving/main/",
+		RepoURL = "https://github.com/wilsonliu2/saving/raw/refs/heads/main/",
 		SSI = "saveinstance",
 	}
 

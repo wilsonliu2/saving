@@ -4,7 +4,7 @@
 ## Usage
 ```lua
 local Params = {
-    RepoURL = "https://raw.githubusercontent.com/wilsonliu2/saving/main/",
+    RepoURL = "https://github.com/wilsonliu2/saving/raw/refs/heads/main/",
     SSI = "saveinstance",
 }
 
