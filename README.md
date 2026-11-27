@@ -13,32 +13,30 @@ local synsaveinstance = loadstring(
     Params.SSI
 )()
 
--- Maximum client-visible capture, including LocalPlayer.PlayerScripts.
+-- Stable capture: game content, unions, and LocalPlayer.PlayerScripts.
 local Options = {
-    mode = "full",
+    mode = "optimized",
     Decompile = true,
     DecompileIgnore = {},
-    DecompileTimeout = 30,
+    DecompileTimeout = 10,
     SaveBytecode = true,
-    BytecodeTimeout = 30,
+    BytecodeTimeout = 3,
 
-    IgnoreList = {},
+    IgnoreList = { "CoreGui", "CorePackages" },
     IgnoreDefaultPlayerScripts = false,
     IsolateLocalPlayer = true,
-    IsolateLocalPlayerCharacter = true,
-    IsolateStarterPlayer = true,
-    SavePlayerCharacters = true,
     SaveNotCreatable = true,
-    NilInstances = true,
+    NilInstances = false,
 
-    IgnoreDefaultProperties = false,
+    IgnoreDefaultProperties = true,
     IgnoreSpecialProperties = false,
 }
 
 synsaveinstance(Options)
 ```
 
-This captures everything the client and executor can read. Server-only scripts,
+This captures normal client-visible game content and the LocalPlayer's PlayerScripts
+without the extremely expensive full/nil-instance scan. Server-only scripts,
 server-only storage, private assets, and properties blocked by the executor cannot
 be recovered from the client.
 
