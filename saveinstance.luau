@@ -3953,7 +3953,15 @@ local function synsaveinstance(CustomOptions, CustomOptions2)
 			end
 		else
 			if CanRead then
-				raw = instance[propertyName]
+				-- A property can be present in the API dump/default instance but absent on a
+				-- live engine-created instance (for example ScreenshotHud.ExplorerIconContent).
+				-- Never let a stale cached CanRead result abort the entire save.
+				local ok, result = pcall(index, instance, propertyName)
+				if not ok then
+					property.CanRead = false
+					return __BREAK
+				end
+				raw = result
 			else -- Assuming CanRead == nil (untested)
 				local ok, result = pcall(index, instance, propertyName)
 
