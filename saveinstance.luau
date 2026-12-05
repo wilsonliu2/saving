@@ -2911,6 +2911,30 @@ do
 				end
 			end
 
+			-- New Content properties and their legacy ID/string counterparts are both
+			-- marked CanSave in some API dumps. Roblox rejects XML that contains both
+			-- when their values differ (for example CharacterMesh.MeshContent + MeshId).
+			-- ReflectionService normally tells us which descriptor is serialized, but
+			-- many executors cannot call it, so derive the relationship from the names.
+			local PropertiesByName = {}
+			for _, Property in ClassProperties do
+				PropertiesByName[Property.Name] = Property
+			end
+
+			for _, ContentProperty in ClassProperties do
+				local ContentName = ContentProperty.Name
+				if ContentProperty.ValueType == "Content" and string.sub(ContentName, -7) == "Content" then
+					local BaseName = string.sub(ContentName, 1, -8)
+					for _, LegacyName in { BaseName, BaseName .. "Id", BaseName .. "ID" } do
+						local LegacyProperty = PropertiesByName[LegacyName]
+						if LegacyProperty and LegacyProperty ~= ContentProperty then
+							LegacyProperty.ContentCounterpart = ContentName
+							ContentProperty.HasLegacyCounterpart = true
+						end
+					end
+				end
+			end
+
 			classList[ClassName] = Class
 		end
 
@@ -3988,6 +4012,18 @@ local function synsaveinstance(CustomOptions, CustomOptions2)
 		return raw
 	end
 
+	local function contentHasValue(content)
+		if content == nil then
+			return false
+		end
+		if type(content) == "string" then
+			return content ~= ""
+		end
+
+		local ok, sourceType = pcall(index, content, "SourceType")
+		return ok and sourceType ~= Enum.ContentSourceType.None
+	end
+
 	local function ReturnItem(className, instance)
 		local itemstring = '<Item class="' .. className .. '" referent="' .. getRef(instance) .. '"><Properties>'
 		if className == "Terrain" and realcheck then
@@ -4225,6 +4261,14 @@ local function synsaveinstance(CustomOptions, CustomOptions2)
 							continue
 						end
 
+						local ContentCounterpart = Property.ContentCounterpart
+						if ContentCounterpart then
+							local ok, content = pcall(index, instance, ContentCounterpart)
+							if ok and contentHasValue(content) then
+								continue
+							end
+						end
+
 						local ValueType = Property.ValueType
 
 						if IgnoreSharedStrings and ValueType == "SharedString" and not KeepSharedStrings[PropertyName] then
@@ -4281,6 +4325,10 @@ local function synsaveinstance(CustomOptions, CustomOptions2)
 								if raw == __BREAK then
 									continue
 								end
+							end
+
+							if Property.HasLegacyCounterpart and not contentHasValue(raw) then
+								continue
 							end
 
 							-- Special = Property.Special -- ? Read TODO below (must be updated if it's used frequently afterwards)
