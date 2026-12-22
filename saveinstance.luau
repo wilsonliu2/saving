@@ -3049,6 +3049,45 @@ local GLOBAL_ENV = getgenv and getgenv() or _G or shared
 	@param Parameter_2 table -- [OPTIONAL] If present, then Parameter_2 will be assumed to be [SynSaveInstance.CustomOptions table]. And then if the Parameter_1 is an Instance, then it will be assumed to be [SynSaveInstance.CustomOptions table].Object. If Parameter_1 is a table filled with instances ({Instance}), then it will be assumed to be [SynSaveInstance.CustomOptions table].ExtraInstances and IsModel will be true). This exists for sake compatibility with `saveinstance(game, {})`
 ]=]
 
+-- Initial replication can finish before a place's own map loader starts.
+local function waitForWorkspace(options)
+	local timeout = options.LoadTimeout
+	if timeout == 0 then return end
+	assert(timeout > 0 and timeout < math.huge, "LoadTimeout must be finite and nonnegative")
+	local started = os.clock()
+	local readySince, lastAddition = nil, started
+	local connection = workspace.DescendantAdded:Connect(function(item)
+		if item:IsA("BasePart") or item:IsA("Model") or item:IsA("Terrain") then
+			lastAddition = os.clock()
+		end
+	end)
+
+	local ok, settled = pcall(function()
+		while true do
+			local now = os.clock()
+			local attribute = options.LoadReadyAttribute
+			if game:IsLoaded() and (attribute == "" or workspace:GetAttribute(attribute) == true) then
+				readySince = readySince or now
+				if now - readySince >= options.LoadMinWait
+					and now - lastAddition >= options.LoadQuietTime then
+					return true
+				end
+			else
+				readySince = nil
+			end
+
+			local remaining = timeout - (now - started)
+			if remaining <= 0 then return false end
+			task.wait(math.min(0.2, remaining))
+		end
+	end)
+	connection:Disconnect()
+	if not ok then error(settled, 0) end
+	if not settled then
+		warn("[saveinstance] LoadTimeout reached. Saving available content, which may be incomplete.")
+	end
+end
+
 local function synsaveinstance(CustomOptions, CustomOptions2)
 	if GLOBAL_ENV.USSI then
 		return
@@ -3077,6 +3116,10 @@ local function synsaveinstance(CustomOptions, CustomOptions2)
 
 	local OPTIONS = {
 		mode = "optimized",
+		LoadTimeout = 30,
+		LoadMinWait = 5,
+		LoadQuietTime = 2,
+		LoadReadyAttribute = "",
 		Decompile = true,
 		scriptcache = true,
 		-- decomptype = "",
@@ -3356,6 +3399,14 @@ local function synsaveinstance(CustomOptions, CustomOptions2)
 
 		GLOBAL_ENV.USSI = nil
 		return
+	end
+
+	if not OPTIONS.Object or OPTIONS.Object == game then
+		local ok, err = pcall(waitForWorkspace, OPTIONS)
+		if not ok then
+			GLOBAL_ENV.USSI = nil
+			error(err, 0)
+		end
 	end
 
 	if OPTIONS.IgnoreDefaultPlayerScripts then

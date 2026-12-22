@@ -40,6 +40,28 @@ without the extremely expensive full/nil-instance scan. Server-only scripts,
 server-only storage, private assets, and properties blocked by the executor cannot
 be recovered from the client.
 
+## Lazy-loaded maps
+
+Place saves wait for initial replication, then allow at least 5 seconds for the
+map loader to start and require 2 seconds without new parts, models or terrain
+instances. After 30 seconds total the saver warns and continues with the current
+snapshot. Single-object saves skip this wait.
+
+For a map that starts loading later, add these fields to the Options table above.
+Use the name of a boolean Workspace attribute your loader sets to true when
+the map is ready. Omit LoadReadyAttribute if your place has no such signal.
+
+```lua
+    LoadReadyAttribute = "MapReady",
+    LoadTimeout = 90,
+    LoadMinWait = 5,
+    LoadQuietTime = 2,
+```
+
+All times are seconds. Set LoadTimeout to 0 to skip waiting. A quiet interval
+can occur between batches. This does not load distant streamed regions, retain
+objects that stream out, or detect terrain voxel edits.
+
 <details>
 <summary><h3>What's different from the original / Why use this version</h3></summary>
 
